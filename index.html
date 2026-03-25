@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI time 社区</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="#">
+          <span class="brand__mark">AI</span>
+          <div>
+            <strong>AI time 社区</strong>
+            <span>AI 资讯与实践社区</span>
+          </div>
+        </a>
+
+        <div class="topbar__search">
+          <input id="searchInput" type="search" placeholder="搜索帖子、标签、作者" />
+        </div>
+
+        <div class="topbar__mobile-actions">
+          <button id="mobileSearchToggle" class="button button--ghost button--icon" type="button" aria-label="搜索" aria-expanded="false">
+            搜
+          </button>
+          <button
+            id="mobileAccountToggle"
+            class="button button--ghost button--icon button--with-badge"
+            type="button"
+            aria-label="个人菜单"
+            aria-expanded="false"
+          >
+            人
+            <span id="mobileAccountCount" class="button-badge" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="topbar__actions">
+          <button id="authStatus" class="auth-chip auth-chip--button" type="button">匿名浏览中</button>
+          <button id="openUserCenter" class="button button--ghost button--with-badge" hidden>
+            我的
+            <span id="userCenterCount" class="button-badge" hidden>0</span>
+          </button>
+          <button id="openLogin" class="button button--ghost">登录</button>
+          <button id="openRegister" class="button button--primary button--warm">注册</button>
+          <button id="logoutAction" class="button button--ghost" hidden>退出登录</button>
+          <button
+            id="openComposer"
+            class="button button--primary button--warm button--icon"
+            type="button"
+            aria-label="登录后发帖"
+            title="登录后发帖"
+          >
+            +
+          </button>
+        </div>
+
+        <div id="mobileAccountMenu" class="mobile-account-menu" hidden>
+          <button id="mobileAuthStatus" class="auth-chip auth-chip--button mobile-account-menu__status" type="button" hidden>匿名</button>
+          <div class="mobile-account-menu__grid">
+            <button id="mobileOpenComposer" class="button button--primary button--compact" type="button">发帖</button>
+            <button id="mobileOpenUserCenter" class="button button--ghost button--compact button--with-badge" hidden>
+              我的
+              <span id="mobileUserCenterCount" class="button-badge" hidden>0</span>
+            </button>
+            <button id="mobileOpenLogin" class="button button--ghost button--compact" type="button">登录</button>
+            <button id="mobileOpenRegister" class="button button--primary button--warm button--compact" type="button">注册</button>
+            <button id="mobileLogoutAction" class="button button--ghost button--compact mobile-account-menu__logout" type="button" hidden>退出</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="sidebar card">
+          <section>
+            <p class="eyebrow">精选分区</p>
+            <div id="categoryList" class="category-list"></div>
+          </section>
+
+          <section class="sidebar__section">
+            <p class="eyebrow">社区状态</p>
+            <div class="stats">
+              <div>
+                <strong id="membersStat">-</strong>
+                <span>注册成员</span>
+              </div>
+              <div>
+                <strong id="postsTodayStat">-</strong>
+                <span>今日新帖</span>
+              </div>
+              <div>
+                <strong id="replyRateStat">-</strong>
+                <span>24h 回复率</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="sidebar__section">
+            <p class="eyebrow">今日话题</p>
+            <ul class="topic-list">
+              <li># AI 工作流</li>
+              <li># 独立开发增长</li>
+              <li># 前端性能优化</li>
+            </ul>
+          </section>
+        </aside>
+
+        <section class="feed">
+          <div class="hero card">
+            <div>
+              <p class="eyebrow">AI 资讯社区</p>
+              <h1>把模型、工具、工作流和商业化放进同一个讨论场</h1>
+              <p class="hero__copy">
+                现在支持邮箱注册与登录。匿名用户可以浏览内容，登录后才能发帖、评论、点赞和分享实测经验。
+              </p>
+            </div>
+            <div class="hero__chips">
+              <span>模型动态</span>
+              <span>工具测评</span>
+              <span>工作流实战</span>
+            </div>
+          </div>
+
+          <div class="toolbar card">
+            <div class="tabs" id="sortTabs">
+              <button class="tab is-active" data-sort="hot">最热</button>
+              <button class="tab" data-sort="latest">最新</button>
+              <button class="tab" data-sort="replies">最多回复</button>
+            </div>
+            <div class="toolbar__mobile-category">
+              <button
+                id="toggleMobileSidebar"
+                class="button button--ghost button--compact toolbar__category-toggle"
+                type="button"
+                aria-expanded="false"
+              >
+                <span>分区</span>
+                <strong id="mobileCategoryLabel">全部</strong>
+              </button>
+              <div id="mobileCategoryMenu" class="mobile-category-menu" hidden>
+                <p class="eyebrow">精选分区</p>
+                <div id="mobileCategoryList" class="category-list category-list--compact"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="postList" class="post-list"></div>
+        </section>
+
+      </main>
+    </div>
+
+    <dialog id="loginDialog" class="composer auth-dialog">
+      <div class="composer__panel">
+        <div class="composer__head">
+          <div>
+            <p class="eyebrow">欢迎回来</p>
+            <h2>登录账号</h2>
+          </div>
+          <button id="closeLogin" class="button button--ghost button--compact" type="button">关闭</button>
+        </div>
+
+        <form id="loginForm" class="auth-form">
+          <label>
+            邮箱
+            <input
+              id="loginEmail"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              autocapitalize="off"
+              placeholder="you@example.com"
+            />
+          </label>
+          <label>
+            密码
+            <input
+              id="loginPassword"
+              type="password"
+              autocomplete="current-password"
+              placeholder="请输入密码"
+            />
+          </label>
+          <div class="composer__actions">
+            <span class="hint">登录后即可发帖和评论。还没有账号？<button class="text-link" type="button" data-switch-auth="register">去注册</button></span>
+            <button class="button button--ghost" type="button" data-close-auth>继续匿名浏览</button>
+            <button class="button button--primary" type="submit">登录</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="registerDialog" class="composer auth-dialog">
+      <div class="composer__panel">
+        <div class="composer__head">
+          <div>
+            <p class="eyebrow">创建账号</p>
+            <h2>邮箱注册</h2>
+          </div>
+          <button id="closeRegister" class="button button--ghost button--compact" type="button">关闭</button>
+        </div>
+
+        <form id="registerForm" class="auth-form">
+          <label>
+            昵称
+            <input
+              id="registerName"
+              type="text"
+              autocomplete="nickname"
+              placeholder="例如：Yuna（可选）"
+              maxlength="40"
+            />
+          </label>
+          <label>
+            邮箱
+            <input
+              id="registerEmail"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              autocapitalize="off"
+              placeholder="you@example.com"
+            />
+          </label>
+          <label>
+            密码
+            <input
+              id="registerPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="至少 8 位密码"
+              minlength="8"
+            />
+          </label>
+          <div class="composer__actions">
+            <span class="hint">匿名用户默认只能浏览，注册后会自动登录。已有账号？<button class="text-link" type="button" data-switch-auth="login">去登录</button></span>
+            <button class="button button--ghost" type="button" data-close-auth>继续匿名浏览</button>
+            <button class="button button--primary" type="submit">注册账号</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="detailDialog" class="detail-dialog">
+      <div class="detail-dialog__panel detail">
+        <div class="detail-dialog__head">
+          <div>
+            <p class="eyebrow">帖子详情</p>
+            <h2>展开讨论</h2>
+          </div>
+          <button id="closeDetail" class="button button--ghost button--compact" type="button">关闭</button>
+        </div>
+        <article id="detailPanel" class="detail__content"></article>
+      </div>
+    </dialog>
+
+    <dialog id="userCenterDialog" class="user-center">
+      <div class="user-center__panel">
+        <div class="detail-dialog__head user-center__head">
+          <div>
+            <p class="eyebrow">个人中心</p>
+            <h2>我的帖子、评论与提醒</h2>
+          </div>
+          <button id="closeUserCenter" class="button button--ghost button--compact" type="button">关闭</button>
+        </div>
+        <div id="userCenterTabs" class="user-center__tabs"></div>
+        <section id="userCenterPanel" class="user-center__content"></section>
+      </div>
+    </dialog>
+
+    <dialog id="composer" class="composer">
+      <form method="dialog" class="composer__panel">
+        <div class="composer__head">
+          <div>
+            <p class="eyebrow">快速发帖</p>
+            <h2>发布一个新的讨论</h2>
+            <p id="composerIdentity" class="hint">将以你的账号身份发布</p>
+          </div>
+          <button class="button button--ghost button--compact" value="cancel">关闭</button>
+        </div>
+
+        <label>
+          标题
+          <input id="titleField" type="text" placeholder="这周你在解决什么问题？" maxlength="120" />
+        </label>
+        <label>
+          分区
+          <select id="categoryField"></select>
+        </label>
+        <label>
+          内容
+          <textarea id="contentField" rows="6" placeholder="简短说明背景、问题和你已经尝试过的方向" maxlength="10000"></textarea>
+        </label>
+        <div class="upload-box">
+          <div class="upload-box__head">
+            <strong>图片附件</strong>
+            <span>支持直接粘贴截图，或手动选择图片上传，单张最大 15MB</span>
+          </div>
+          <label class="upload-box__picker">
+            <input id="composerImageInput" type="file" accept="image/*" multiple />
+            <span>选择图片</span>
+          </label>
+          <div id="composerUploadList" class="upload-list"></div>
+        </div>
+
+        <div class="composer__actions">
+          <button class="button button--ghost" value="cancel">取消</button>
+          <button id="submitPost" class="button button--primary" type="button">发布</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
