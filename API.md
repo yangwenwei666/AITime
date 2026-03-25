@@ -1,5 +1,14 @@
 # AI time 社区 API 文档
 
+这份文档不是纯接口清单，也兼顾“接手说明”。
+
+如果后续新线程接手，先记住：
+
+- 当前项目是论坛主项目，不是新闻爬虫、飞书桥接或 OTel 演示
+- 线上环境是 `HTTP NodePort`，不是 HTTPS Ingress
+- 登录态依赖 Cookie，不是 Token
+- 服务端和页面都由同一个 Node 进程提供
+
 ## 基础信息
 
 - 线上地址：`http://150.5.131.121:30080`
@@ -13,6 +22,39 @@
 - 登录成功后，服务端会通过 `Set-Cookie` 写入会话 Cookie：`pulse_session`
 - 需要登录的接口，调用时要带上 Cookie
 - 匿名用户可以浏览内容，但不能上传、发帖、评论、点赞
+- Cookie 默认 `HttpOnly`
+- Cookie 是否带 `Secure` 会按请求协议自动判断
+- 当前线上是 `HTTP NodePort`，所以不要假设登录态一定带 `Secure`
+
+## 缓存与安全头
+
+公共接口缓存策略：
+
+- `GET /api/categories`：短缓存
+- `GET /api/stats`：短缓存
+- `GET /api/posts`：短缓存
+- `GET /api/posts/:id`：短缓存
+
+用户相关接口缓存策略：
+
+- `GET /api/auth/me`：`Cache-Control: no-store`
+- `GET /api/me/dashboard`：`Cache-Control: no-store`
+- 登录/注册/退出：`Cache-Control: no-store`
+
+服务端默认会返回这些安全头：
+
+- `Content-Security-Policy`
+- `Referrer-Policy`
+- `X-Content-Type-Options`
+- `X-Frame-Options`
+- `Cross-Origin-Opener-Policy`
+- `Cross-Origin-Resource-Policy`
+
+写接口还有一层来源校验：
+
+- `POST / PUT / PATCH / DELETE` 请求会检查来源
+- 如果来源不可信，会返回 `403`
+- 第三方站点不能直接拿浏览器 Cookie 调这个服务做写操作
 
 ### curl 调用示例
 
@@ -52,6 +94,7 @@ curl -b cookie.txt 'http://150.5.131.121:30080/api/auth/me'
 - `201` 创建成功
 - `400` 参数错误
 - `401` 未登录
+- `403` 来源不受信任
 - `404` 资源不存在
 - `409` 资源冲突
 
@@ -115,6 +158,10 @@ curl -b cookie.txt 'http://150.5.131.121:30080/api/auth/me'
 }
 ```
 
+失败时：
+
+- 邮箱不存在或密码错误都会返回同一个提示，避免泄露账号存在性
+
 ### `POST /api/auth/logout`
 
 退出登录。
@@ -143,6 +190,13 @@ curl -b cookie.txt 'http://150.5.131.121:30080/api/auth/me'
 - 仅支持 `PNG / JPEG / GIF / WebP`
 - 单张最大 `15MB`
 - 会校验文件内容和声明类型是否一致
+- 只允许已登录用户上传
+- 上传后先作为“临时附件”存在，发帖或评论时再绑定
+
+临时附件清理规则：
+
+- 长时间未绑定的附件会被后台清理
+- 已绑定到帖子/评论的附件不会被 `DELETE /api/uploads/:id` 删除
 
 示例：
 
@@ -306,6 +360,7 @@ curl -b cookie.txt -X POST 'http://150.5.131.121:30080/api/uploads' \
 - `notifications.type = post_comment` 表示别人评论了你的帖子
 - `notifications.type = comment_reply` 表示别人回复了你的评论
 - 目前是实时列表，没有单独的已读/未读状态
+- 这是用户私有接口，不应该做公共缓存
 
 ## 帖子接口
 
@@ -318,6 +373,12 @@ curl -b cookie.txt -X POST 'http://150.5.131.121:30080/api/uploads' \
 - `category`：默认 `all`
 - `sort`：`hot` | `latest` | `replies`
 - `q`：关键词搜索
+
+说明：
+
+- `q` 会做长度裁剪，超长搜索词不会原样进入查询
+- 当前还没有分页；接口会直接返回全部匹配帖子
+- 数据量继续变大后，优先考虑为这个接口加分页
 
 示例：
 
@@ -367,6 +428,12 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
   - `replies`
   - `replyToAuthor`（仅子评论有）
 
+说明：
+
+- 评论以树形结构返回
+- 根评论在 `comments` 数组里
+- 子评论挂在父评论的 `replies` 字段下
+
 ### `POST /api/posts`
 
 创建帖子，需要登录。
@@ -388,6 +455,8 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
 - `attachmentIds` 可选
 - `content` 最多 `10000` 个字符
 - `content` 和 `attachmentIds` 至少要有一项
+- `category` 必须是服务端允许的分区 ID
+- 返回的是完整帖子详情对象，不是只有新帖子 ID
 
 返回：新创建的完整帖子详情对象
 
@@ -398,6 +467,7 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
 说明：
 
 - 同一登录用户对同一帖子重复点赞只会生效一次
+- 这个接口当前没有取消点赞能力
 
 返回：最新帖子详情对象
 
@@ -431,6 +501,7 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
 - `body` 和 `attachmentIds` 至少要有一项
 - `body` 最多 `3000` 个字符
 - `parentCommentId` 可选；传了就是回复评论
+- `parentCommentId` 必须属于当前帖子，否则会报错
 
 返回：最新帖子详情对象
 
@@ -441,6 +512,7 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
 说明：
 
 - 同一登录用户对同一评论重复点赞只会生效一次
+- 这个接口当前没有取消点赞能力
 
 返回：该评论所属帖子的最新详情对象
 
@@ -462,6 +534,11 @@ curl 'http://150.5.131.121:30080/uploads/1773817328472-dfd32db5fb5afa73.png'
   1. 注册/登录
   2. 上传图片，拿到 `attachment.id`
   3. 发帖或评论时把 `attachmentIds` 带上
+- 如果你是排查线上问题，优先先看：
+  1. `GET /healthz`
+  2. `GET /api/auth/me` 的响应头
+  3. 登录后 Cookie 是否写入 `pulse_session`
+  4. `k8s/deployment.yaml` 当前镜像 tag
 - 如果后面要给第三方系统调用，建议下一步再补：
   - Token 鉴权
   - OpenAPI / Swagger
