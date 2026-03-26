@@ -90,6 +90,93 @@ let postsRequestId = 0;
 let postDetailRequestId = 0;
 let searchDebounceTimer = null;
 
+function getPostPath(postId) {
+  return `/posts/${postId}`;
+}
+
+function getPostUrl(postId) {
+  return new URL(getPostPath(postId), window.location.origin).toString();
+}
+
+function parsePostIdFromPath(pathname = window.location.pathname) {
+  const matched = pathname.match(/^\/posts\/(\d+)\/?$/);
+  if (!matched) {
+    return null;
+  }
+
+  return Number(matched[1]);
+}
+
+function syncDetailPath(postId, { replace = false } = {}) {
+  const nextPath = postId ? getPostPath(postId) : "/";
+  if (window.location.pathname === nextPath) {
+    return;
+  }
+
+  const method = replace ? "replaceState" : "pushState";
+  window.history[method]({ postId }, "", nextPath);
+}
+
+function copyText(text) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  textarea.style.pointerEvents = "none";
+  document.body.append(textarea);
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+
+  let copied = false;
+
+  try {
+    copied = document.execCommand("copy");
+  } catch (_error) {
+    copied = false;
+  }
+
+  textarea.remove();
+  return copied;
+}
+
+async function shareActivePost() {
+  if (!state.activePost) {
+    return;
+  }
+
+  const shareUrl = getPostUrl(state.activePost.id);
+  const shareData = {
+    title: state.activePost.title,
+    text: `${state.activePost.title} - AI time 社区`,
+    url: shareUrl,
+  };
+
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+      return;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(shareUrl);
+      window.alert("分享链接已复制。");
+      return;
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      return;
+    }
+  }
+
+  if (copyText(shareUrl)) {
+    window.alert("分享链接已复制。");
+    return;
+  }
+
+  window.prompt("复制这条分享链接", shareUrl);
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -501,6 +588,9 @@ function renderPostActions(post) {
         <strong>${post.likes}</strong>
       </button>
       <span class="reaction-bar__meta">${post.replies} 条回复</span>
+      <button class="button button--ghost button--compact" type="button" data-share-post-id="${post.id}">
+        分享
+      </button>
     </div>
   `;
 }
@@ -683,9 +773,43 @@ async function loadPostDetail(postId) {
   renderDetail();
 }
 
-async function openDetail(postId) {
+async function openDetail(postId, options = {}) {
+  const { replaceHistory = false } = options;
   safeShowModal(detailDialog);
   await loadPostDetail(postId);
+  syncDetailPath(postId, { replace: replaceHistory });
+}
+
+function closeDetailDialog({ syncHistory = true } = {}) {
+  if (detailDialog.open) {
+    detailDialog.close();
+    return;
+  }
+
+  if (syncHistory) {
+    syncDetailPath(null);
+  }
+}
+
+async function syncDetailFromLocation({ replaceHistory = false } = {}) {
+  const routePostId = parsePostIdFromPath();
+
+  if (!routePostId) {
+    if (detailDialog.open) {
+      detailDialog.close();
+    }
+    return;
+  }
+
+  try {
+    await openDetail(routePostId, { replaceHistory });
+  } catch (error) {
+    if (detailDialog.open) {
+      detailDialog.close();
+    }
+    syncDetailPath(null, { replace: true });
+    window.alert(error.message);
+  }
 }
 
 function syncSortTabs() {
@@ -1273,7 +1397,7 @@ function bindEvents() {
   closeLogin.addEventListener("click", () => loginDialog.close());
   closeRegister.addEventListener("click", () => registerDialog.close());
   closeUserCenter.addEventListener("click", () => userCenterDialog.close());
-  closeDetail.addEventListener("click", () => detailDialog.close());
+  closeDetail.addEventListener("click", () => closeDetailDialog());
   logoutAction.addEventListener("click", handleLogout);
   mobileLogoutAction.addEventListener("click", handleLogout);
   submitPost.addEventListener("click", handlePostSubmit);
@@ -1327,6 +1451,12 @@ function bindEvents() {
     const postLikeButton = event.target.closest("[data-like-post-id]");
     if (postLikeButton) {
       handlePostLike();
+      return;
+    }
+
+    const shareButton = event.target.closest("[data-share-post-id]");
+    if (shareButton) {
+      shareActivePost();
       return;
     }
 
@@ -1437,6 +1567,19 @@ function bindEvents() {
     if (mobileCategoryMenu.contains(event.target) || toggleMobileSidebar.contains(event.target)) return;
     closeMobileCategoryMenu();
   });
+
+  detailDialog.addEventListener("close", () => {
+    state.commentReply = null;
+    if (window.location.pathname !== "/") {
+      syncDetailPath(null);
+    }
+  });
+
+  window.addEventListener("popstate", () => {
+    syncDetailFromLocation({ replaceHistory: true }).catch((error) => {
+      window.alert(error.message);
+    });
+  });
 }
 
 document.querySelector(".topic-list").innerHTML = topicSuggestions
@@ -1448,4 +1591,7 @@ renderComposerUploads();
 renderUserCenter();
 refreshAll().catch((error) => {
   postList.innerHTML = `<div class="empty">加载失败：${escapeHtml(error.message)}</div>`;
+});
+syncDetailFromLocation({ replaceHistory: true }).catch((error) => {
+  window.alert(error.message);
 });

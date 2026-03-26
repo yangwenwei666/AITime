@@ -12,6 +12,7 @@
 ## 基础信息
 
 - 线上地址：`http://150.5.131.121:30080`
+- 前端帖子分享路径：`/posts/:id`
 - 健康检查：`GET /healthz`
 - 数据格式：
   - 普通接口：`application/json`
@@ -402,6 +403,12 @@ curl 'http://150.5.131.121:30080/api/posts?category=workflow&sort=latest&q=工�
 ### `GET /api/posts/:id`
 
 获取帖子详情。
+
+前端分享链接会直达帖子详情页，例如：
+
+```text
+http://150.5.131.121:30080/posts/12
+```
 
 返回字段：
 

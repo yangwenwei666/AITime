@@ -17,6 +17,7 @@
 - 邮箱注册与登录
 - 匿名用户只读浏览
 - 帖子详情查看
+- 帖子详情分享链接
 - 发布帖子
 - 发布评论 / 回复评论
 - 图片上传与附件绑定
@@ -94,6 +95,24 @@ npm run dev
 ```text
 http://localhost:3000
 ```
+
+帖子分享链接格式：
+
+```text
+http://localhost:3000/posts/:id
+```
+
+例如：
+
+```text
+http://localhost:3000/posts/12
+```
+
+这个路径支持：
+
+- 直接打开帖子详情
+- 浏览器前进 / 后退切换帖子详情弹窗
+- 在详情里点击“分享”后复制或调用系统分享
 
 健康检查：
 
@@ -217,6 +236,7 @@ kubectl -n pulse-community get pods,svc,pvc
 当前线上信息，后面接手的人可以先从这里排查：
 
 - 线上访问地址：`http://150.5.131.121:30080`
+- 帖子分享路径：`http://150.5.131.121:30080/posts/:id`
 - 容器镜像仓库：`150.5.131.121:5000`
 - Kubernetes namespace：`pulse-community`
 - 线上运行方式：`NodePort`
