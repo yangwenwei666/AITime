@@ -140,15 +140,15 @@ function copyText(text) {
   return copied;
 }
 
-async function shareActivePost() {
-  if (!state.activePost) {
+async function sharePost(post) {
+  if (!post) {
     return;
   }
 
-  const shareUrl = getPostUrl(state.activePost.id);
+  const shareUrl = getPostUrl(post.id);
   const shareData = {
-    title: state.activePost.title,
-    text: `${state.activePost.title} - AI time 社区`,
+    title: post.title,
+    text: `${post.title} - AI time 社区`,
     url: shareUrl,
   };
 
@@ -175,6 +175,10 @@ async function shareActivePost() {
   }
 
   window.prompt("复制这条分享链接", shareUrl);
+}
+
+async function shareActivePost() {
+  await sharePost(state.activePost);
 }
 
 function escapeHtml(value) {
@@ -555,6 +559,9 @@ function renderPosts() {
             <span>${escapeHtml(post.author)}</span>
             <div class="post-card__meta-actions">
               <span>${post.likes} 赞 · ${post.replies} 回复</span>
+              <button class="button button--ghost button--compact" type="button" data-share-post-id="${post.id}">
+                分享
+              </button>
               <button class="reaction-button reaction-button--small" type="button" data-like-post-id="${post.id}">
                 <span>点赞</span>
                 <strong>${post.likes}</strong>
@@ -1301,6 +1308,15 @@ function bindEvents() {
       event.stopPropagation();
       state.activePostId = Number(likeButton.dataset.likePostId);
       await handlePostLike();
+      return;
+    }
+
+    const shareButton = event.target.closest("[data-share-post-id]");
+    if (shareButton) {
+      event.stopPropagation();
+      const postId = Number(shareButton.dataset.sharePostId);
+      const post = state.posts.find((item) => item.id === postId);
+      await sharePost(post);
       return;
     }
 
